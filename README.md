@@ -128,10 +128,33 @@ that F1-optimal would overrule with 500+ expensive false positives;
 with $900–4,000 chargebacks, it converges with F1 at 0.55 and beats the
 stale fixed baseline by ~$1,400 per 6,000 txns.
 
+## Online learning
+
+The rules scorer is frozen at deploy time. `OnlineLogisticScorer`
+(`stream_fraud/online.py`) is not: it is a logistic regression over the
+velocity features (plus amount, repeat-gap, and cross-border signals),
+standardized by running Welford stats and trained one SGD step at a time
+as delayed labels arrive, the same label feedback loop the threshold
+tuner consumes. It returns the same `ScoreResult` shape as the rules
+scorer, with reasons naming the learned features pushing the score up.
+
+`examples/online_learning_example.py` runs both scorers over 6,000 txns
+with labels delayed by 200 txns, drift injected halfway. The honest
+result cuts both ways. Pre-drift, on card-testing bursts, the learner
+warms up fast (25% detection in the first 500 txns, 70% in the next)
+and finishes at 72% caught against the rules baseline's 3%, which
+rarely reaches its 0.6 threshold on bursts alone. Post-drift the
+learner pays for its label delay: it catches its first cross-border
+fraud 202 txns after the switch, dips to 65% for one block, then
+recovers to 100% with zero false positives, but the rules scorer,
+which has a hard-coded cross-border rule, never dips and wins the
+phase 100% to 94%.
+
 ## What's deliberately missing (roadmap)
 
 - [ ] Kafka/Flink adapter replacing the simulated stream
-- [ ] Online learning: scorer that retrains incrementally as labels arrive
+- [x] Online learning: scorer that retrains incrementally as labels arrive,
+  `stream_fraud/online.py` (`examples/online_learning_example.py`)
 - [ ] Feature store (offline/online parity) instead of in-memory deques
 - [x] Cost-aware thresholds: tune the flag threshold by $ loss, not F1 —
   `stream_fraud/threshold.py` (`examples/cost_threshold_example.py`)
