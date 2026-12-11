@@ -20,7 +20,6 @@ replacement for DriftMonitor.
 from __future__ import annotations
 
 import math
-from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass
 
@@ -42,8 +41,18 @@ def ks_statistic(a: list[float], b: list[float]) -> float:
     sb = sorted(finite_number(x, "sample value") for x in b)
     n, m = len(sa), len(sb)
     d = 0.0
-    for x in sorted(set(sa) | set(sb)):
-        d = max(d, abs(bisect_right(sa, x) / n - bisect_right(sb, x) / m))
+    i = j = 0
+    while i < n or j < m:
+        if j == m or (i < n and sa[i] <= sb[j]):
+            x = sa[i]
+        else:
+            x = sb[j]
+        # Advance both CDFs past every tie before comparing them.
+        while i < n and sa[i] == x:
+            i += 1
+        while j < m and sb[j] == x:
+            j += 1
+        d = max(d, abs(i / n - j / m))
     return d
 
 
