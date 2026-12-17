@@ -77,19 +77,22 @@ def compare(seeds=range(1, 21), **kw) -> dict:
     that alarm came before the drift or never came), early (first alarm
     before the drift point), never (no alarm at all) and
     false_alarm_no_drift (any alarm on the matching no-drift stream).
+    With drift_at=None, replay each seed once and report only stationary
+    outcomes: delay is None and early is False.
     Seeds 1..20 by default, all reported, none dropped.
     """
     drift_at = kw.pop("drift_at", 1200)
     rows = []
     for seed in seeds:
         d = replay(seed=seed, drift_at=drift_at, **kw)
-        q = replay(seed=seed, drift_at=None, **kw)
+        q = d if drift_at is None else replay(seed=seed, drift_at=None, **kw)
         row = {"seed": seed}
         for name in ("psi", "ks", "ph"):
             at = getattr(d, f"{name}_alarm_at")
+            early = drift_at is not None and at is not None and at < drift_at
             row[name] = {
-                "delay": None if at is None or at < d.drift_at else at - d.drift_at,
-                "early": at is not None and at < d.drift_at,   # first alarm came before the drift point
+                "delay": None if drift_at is None or at is None or early else at - drift_at,
+                "early": early,
                 "never": at is None,
                 "false_alarm_no_drift": getattr(q, f"{name}_alarm_at") is not None,
             }

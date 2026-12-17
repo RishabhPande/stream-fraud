@@ -50,3 +50,14 @@ def test_compare_reports_every_seed_including_misses():
     for row in out["rows"]:
         for k in ("psi", "ks"):
             assert set(row[k]) == {"delay", "early", "never", "false_alarm_no_drift"}
+
+
+def test_compare_without_drift_reports_alarm_as_false_alarm_only():
+    settings = dict(n=150, drift_at=None, ph_delta=0.00001, ph_threshold=0.00001)
+    stationary = replay(seed=1, **settings)
+    assert stationary.ph_alarm_at is not None
+    report = compare(seeds=[1], **settings)
+    assert report['drift_at'] is None
+    assert report['rows'][0]['ph'] == dict(
+        delay=None, early=False, never=False, false_alarm_no_drift=True,
+    )
