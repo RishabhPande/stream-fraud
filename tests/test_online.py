@@ -124,3 +124,29 @@ def test_online_beats_rules_on_bursts_after_warmup():
     assert frauds > 200
     assert caught["online"] > 3 * caught["rules"]
     assert caught["online"] / frauds > 0.5
+
+
+def test_first_label_centers_features_before_weight_update():
+    s = OnlineLogisticScorer()
+    fraud, _ = _burst_pair()
+    s.learn(*fraud, is_fraud=True)
+    assert s.n_learned == 1
+    assert all(weight == 0.0 for weight in s.weights().values())
+    assert s.score(*fraud).score == 0.512
+
+
+def test_second_label_uses_two_sample_variance_for_gradient():
+    import math
+
+    s = OnlineLogisticScorer()
+    txn = _txn()
+    s.learn(txn, _feats(count_5m=1), is_fraud=True)
+    s.learn(txn, _feats(count_5m=5), is_fraud=False)
+
+    # Mean = 3 and sample variance = 8, so the second feature is
+    # (5 - 3) / sqrt(8). The first label updated only the bias (+0.05).
+    expected = -0.1 / (1 + math.exp(-0.05)) / math.sqrt(2)
+    weights = s.weights()
+    assert weights.pop("high 5m velocity") == round(expected, 4)
+    assert all(weight == 0.0 for weight in weights.values())
+    assert (s.n_learned, s.n_fraud) == (2, 1)
