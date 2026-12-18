@@ -137,6 +137,9 @@ class OnlineLogisticScorer:
         """One SGD step on a labeled example (features as scored)."""
         x = _features(txn, feats)
         self._update_stats(x)
+        # Welford's mean and M2 now include this example; standardize
+        # with the same sample count before computing the gradient.
+        self.n_learned += 1
         xs = self._standardize(x)
         z = self._b + sum(w * v for w, v in zip(self._w, xs))
         err = self._sigmoid(z) - (1.0 if is_fraud else 0.0)
@@ -144,7 +147,6 @@ class OnlineLogisticScorer:
         for i in range(N_FEATURES):
             self._w[i] -= step * xs[i] + self.lr * self.l2 * self._w[i]
         self._b -= step
-        self.n_learned += 1
         if is_fraud:
             self.n_fraud += 1
 
