@@ -120,3 +120,19 @@ def test_returned_threshold_preserves_decisions_beyond_four_decimal_places():
     assert res.threshold == 0.50004
     assert res.expected_cost == t.total_cost(res.threshold) == 2.0
     assert t.confusion(res.threshold) == (1, 0, 0, 1)
+
+
+def test_rolling_buffer_matches_a_fresh_tuner_on_only_the_latest_labels():
+    rows = [(0.1 * (i % 9), i % 4 == 1, float(i + 10)) for i in range(35)]
+    rolling = CostAwareThreshold(max_buffer=6)
+    for i, row in enumerate(rows):
+        rolling.observe(*row)
+        fresh = CostAwareThreshold()
+        for recent in rows[max(0, i - 5):i + 1]:
+            fresh.observe(*recent)
+        assert rolling.tune() == fresh.tune()
+        assert rolling.confusion(0.5) == fresh.confusion(0.5)
+    rolling.clear()
+    assert rolling.tune() == CostAwareThreshold().tune()
+    rolling.observe(*rows[0])
+    assert len(rolling) == 1
