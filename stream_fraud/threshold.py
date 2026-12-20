@@ -17,6 +17,7 @@ the threshold that minimizes total expected cost over a candidate sweep.
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 
 from stream_fraud._validation import finite_number, integer
@@ -64,7 +65,7 @@ class CostAwareThreshold:
         self.default_threshold = default_threshold
         self.tp_cost = tp_cost
         self.fp_cost = fp_cost
-        self._obs: list[LabeledObservation] = []
+        self._obs: deque[LabeledObservation] = deque()
         self.max_buffer = max_buffer
 
     def observe(self, score: float, is_fraud: bool, amount: float) -> None:
@@ -81,8 +82,9 @@ class CostAwareThreshold:
         if amount < 0:
             raise ValueError("amount must be nonnegative")
         self._obs.append(LabeledObservation(score, is_fraud, amount))
-        if len(self._obs) > self.max_buffer:
-            del self._obs[: len(self._obs) - self.max_buffer]
+        # Evict from the left without shifting the retained observations.
+        while len(self._obs) > self.max_buffer:
+            self._obs.popleft()
 
     def total_cost(self, threshold: float) -> float:
         """Total $ cost if every observation were decided at `threshold`."""
