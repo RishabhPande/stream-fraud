@@ -32,14 +32,21 @@ class RiskScorer:
         self._counts: dict[str, int] = {}
 
     def _zscore(self, card_id: str, amount_1h: float) -> float:
-        """Welford z-score of this hour's spend vs the card's history."""
+        """Welford z-score of this hour's spend vs the card's history.
+
+        The spread is floored at 10% of the card's mean (at least $1).
+        A card that always spends the same amount has no variance, which
+        would otherwise hide any jump; near-identical amounts would turn
+        a few cents into an anomaly.
+        """
         c = self._counts.get(card_id, 0)
         if c < 5:
             self._update_stats(card_id, amount_1h)
             return 0.0
         mean = self._means[card_id]
         var = self._m2[card_id] / (c - 1) if c > 1 else 0.0
-        z = (amount_1h - mean) / (var ** 0.5) if var > 0 else 0.0
+        std = max(var ** 0.5, 0.1 * abs(mean), 1.0)
+        z = (amount_1h - mean) / std
         self._update_stats(card_id, amount_1h)
         return z
 
