@@ -14,6 +14,7 @@ memory stays flat no matter how long the stream runs.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import timedelta
@@ -58,7 +59,11 @@ class VelocityFeatures:
 
         Timestamps must be nondecreasing per card. Late events raise ValueError
         before changing that card's history; equal timestamps are allowed.
+        A NaN or infinite amount is rejected the same way: one would stay in
+        the scorer's per-card baseline and silence its spend anomaly rule.
         """
+        if not math.isfinite(txn.amount):
+            raise ValueError("transaction amount must be a finite number")
         state = self._cards[txn.card_id]
         if state.last_ts is not None and txn.ts < state.last_ts:
             raise ValueError("transaction timestamps must be nondecreasing per card")
