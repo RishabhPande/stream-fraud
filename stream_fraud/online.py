@@ -34,12 +34,14 @@ from stream_fraud.stream import Transaction
 def _features(txn: Transaction, feats: FeatureVector) -> list[float]:
     """Fixed-order numeric vector from a txn and its velocity features."""
     since = feats.time_since_last_txn
+    # A refund or reversal is a negative amount, which log1p cannot take
+    # below -1. It adds no spend, so the log features read it as zero.
     return [
-        math.log1p(txn.amount),                       # amount (log)
+        math.log1p(max(txn.amount, 0.0)),             # amount (log)
         float(feats.count_5m),                        # 5m velocity
         float(feats.count_1h),                        # 1h velocity
-        math.log1p(feats.amount_1h),                  # 1h spend (log)
-        math.log1p(feats.amount_24h),                 # 24h spend (log)
+        math.log1p(max(feats.amount_1h, 0.0)),        # 1h spend (log)
+        math.log1p(max(feats.amount_24h, 0.0)),       # 24h spend (log)
         float(feats.distinct_merchants_1h),           # merchant spread 1h
         math.log1p(since) if since >= 0 else 0.0,     # gap since last txn
         1.0 if since < 0 else 0.0,                    # first txn for card
